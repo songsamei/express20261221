@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <script src="https://code.jquery.com/jquery-3.7.1.js"
+        integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        table,
+        tr,
+        td,
+        th {
+            border: 1px solid black;
+            border-collapse: collapse;
+            padding: 5px 10px;
+            text-align: center;
+        }
+
+        th {
+            background-color: beige;
+        }
+
+        tr:nth-child(even) {
+            background-color: azure;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <!-- html. 반드시 id가 app인 태그 안에서 작업 -->
+        <!-- (script 맨 하단 app.mount('#app'); 여기 아이디와 같아야 함) -->
+        <div>
+            <select v-model="orderKind">
+                <option value="">:: 전체 ::</option>
+                <option value="BOARDNO">번호순</option>
+                <option value="TITLE">제목순</option>
+            </select>
+            | <input type="radio" value="ASC" v-model="orderKey">오름차순
+            <input type="radio" value="DESC" v-model="orderKey">내림차순
+            <button @click="fnList">조회</button>
+            <table>
+                <tr>
+                    <th>번호</th>
+                    <th>제목</th>
+                    <th>작성자</th>
+                    <th>작성일</th>
+                    <th>삭제</th>
+                    <th>수정</th>
+                </tr>
+                <tr v-for="item in list">
+                    <td>{{item.BOARDNO}}</td>
+                    <td>
+                        <a href="javascript:;" @click="fnView(item.BOARDNO)">{{item.TITLE}}</a>
+                    </td>
+                    <td>{{item.NAME}}</td>
+                    <td>{{item.CDATE}}</td>
+                    <td><button @click="fnRemove(item.BOARDNO)" v-if="userId == item.USERID">삭제</button></td>
+                    <td><button @click="fnEdit(item.BOARDNO)" v-if="userId == item.USERID">수정</button></td>
+                </tr>
+            </table>
+            <a href="add.html"><button>글작성</button></a>
+        </div>
+    </div>
+</body>
+
+</html>
+
+<script>
+    const app = Vue.createApp({
+        data() {
+            return {
+                // 변수 - (key : value)
+                list: [],
+                orderKind : "",
+                orderKey : "",
+                userId : ""
+
+            };
+        },
+        methods: {
+            // 함수(메소드) - (key : function())
+            fnList: function () {
+                let self = this;
+                let order = "";
+                if(self.orderKey != "" && self.orderKind != ""){
+                    order = `ORDER BY ${self.orderKind} ${self.orderKey}`
+                }
+
+                fetch(`http://localhost:3000/board?order=`+order)
+                    .then(res => res.json())
+                    .then(data => {
+                        console.log(data);
+                        self.list = data.list;
+                    })
+                    .catch(err => {
+                        alert("오류 발생~~");
+                    })
+
+            },
+            fnView: function (boardNo) {
+                location.href = "view.html?boardNo=" + boardNo;
+            },
+            fnRemove: function (boardNo) {
+                let self = this;
+                fetch(`http://localhost:3000/board/${boardNo}`, {
+                    method: "DELETE",
+                    headers: {
+                        "Authorization": "Bearer " + localStorage.getItem("token")
+                    }
+                })
+                    .then(res => res.json())
+                    .then(data => {
+                        alert("삭제 됨!");
+                        self.fnList();
+                    })
+            },
+            fnEdit : function (boardNo) {
+                location.href = "edit.html?boardNo="+boardNo;
+            }
+        }, // methods
+        mounted() {
+            // 처음 시작할 때 실행되는 부분
+            let self = this;
+            let token = localStorage.getItem("token");
+            const base64Payload = token.split('.')[1];
+            const base64 = base64Payload.replace(/-/g, '+').replace(/_/g, '/');
+            const payload = atob(base64); // base64 디코딩
+            const bytes = Uint8Array.from(payload, c => c.charCodeAt(0));
+            const json = new TextDecoder().decode(bytes);
+            const user = JSON.parse(json);
+            self.userId = user.userId;
+            self.fnList();
+        }
+    });
+
+    app.mount('#app');
+</script>
